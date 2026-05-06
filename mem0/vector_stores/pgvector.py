@@ -260,7 +260,14 @@ class PGVector(VectorStoreBase):
             )
 
             results = cur.fetchall()
-        return [OutputData(id=str(r[0]), score=float(r[1]), payload=r[2]) for r in results]
+        converted_results = []
+        for r in results:
+            # pgvector <=> returns cosine distance where smaller is better.
+            # Convert to similarity so downstream ranking logic can treat larger as better.
+            distance = float(r[1])
+            similarity = max(0.0, min(1.0, 1.0 - distance))
+            converted_results.append(OutputData(id=str(r[0]), score=similarity, payload=r[2]))
+        return converted_results
 
     def keyword_search(self, query, top_k=5, filters=None):
         """
